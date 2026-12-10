@@ -268,6 +268,29 @@ function snapshotBlocks(blocks) {
   }));
 }
 export const activeSession = () => state.sessions.find((x) => !x.end) || null;
+
+// Update 12: rest timer. Every ticked set keeps the moment it was ticked (`at`).
+// The rest counts up from the last ticked set: between sets of a move, or,
+// when a move is finished, until the first set of the next one.
+// Returns null when there is nothing to time (no set yet, all done, or over an hour).
+export function restNow(x) {
+  const blocks = x.blocks.filter((b) => !b.removed);
+  const isDone = (b) => b.skipped || b.log.length >= b.sets;
+  const ci = blocks.findIndex((b) => !isDone(b));
+  if (ci < 0) return null;
+  const cur = blocks[ci];
+  let last = null, goal = 0, between = false;
+  if (cur.log.length) { last = cur.log[cur.log.length - 1]; goal = cur.rest; }
+  else {
+    const prev = blocks.slice(0, ci).reverse().find((b) => b.log.length);
+    if (prev) { last = prev.log[prev.log.length - 1]; goal = prev.after; between = true; }
+  }
+  if (!last || !last.at) return null;
+  const secs = Math.max(0, Math.floor((Date.now() - last.at) / 1000));
+  if (secs >= 3600) return null;
+  return { secs, goal, between, over: goal > 0 && secs >= goal };
+}
+export const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export async function startSession(workoutId) {
   const w = workoutById(workoutId);
   if (!w) return null;

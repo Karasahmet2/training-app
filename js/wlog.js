@@ -8,7 +8,7 @@
 // =========================================================
 import {
   state, moveById, workoutById, sessionById, saveSession, deleteSession, sessionChanges, applySessionToWorkout,
-  sessionStats, itemFor, newBlock, restoreItem
+  sessionStats, itemFor, newBlock, restoreItem, restNow, mmss
 } from './state.js';
 import { $, esc, icons, hhmm, openSheet, closeSheet, showToast, goBack } from './ui.js';
 import { tdot, targetText, openMovePicker, workoutCard, startWorkout, closeThen } from './workout.js';
@@ -18,6 +18,21 @@ const target = (it) => (it.mode === 'time' ? it.secs : it.reps);
 const kgTxt = (kg) => (kg ? `+${kg} kg` : '');
 const liveBlocks = (x) => x.blocks.filter((b) => !b.removed);
 const isDone = (b) => b.skipped || b.log.length >= b.sets;
+
+// Update 12: the rest box, counting up since the last ticked set
+function restBox(x) {
+  const r = restNow(x);
+  if (!r) return '';
+  const label = r.over ? 'Rested · ready when you are' : (r.between ? 'Resting before this move' : 'Resting');
+  const pct = r.goal ? Math.min(100, Math.round(r.secs / r.goal * 100)) : 0;
+  const goal = !r.goal ? (r.between ? 'between moves' : 'between sets')
+    : r.over ? `+${mmss(r.secs - r.goal)} over ${mmss(r.goal)}` : `${mmss(r.goal - r.secs)} to go of ${mmss(r.goal)}`;
+  return `<div class="rest-box${r.over ? ' over' : ''}" id="restBox" role="timer" aria-label="Rested ${mmss(r.secs)}">
+    <div class="rb-row"><span class="rb-label">${label}</span><b class="rb-time">${mmss(r.secs)}</b></div>
+    ${r.goal ? `<div class="rb-bar"><i style="width:${pct}%"></i></div>` : ''}
+    <span class="rb-goal">${goal}</span>
+  </div>`;
+}
 
 // values being entered for the set on screen
 let entry = null;      // { key, vals: [], kgs: [] }
@@ -65,6 +80,7 @@ export function mountSessionLog(view, params = []) {
             <button class="kg-chip${entry.kgs[i] ? ' on' : ''}" data-kg="${i}" aria-label="Weight for ${esc(it.name)}">${entry.kgs[i] ? kgTxt(entry.kgs[i]) + ' ✎' : '+ weight'}</button>
           </div>`).join('')}</div>
         ${[...Array(b.sets)].map((_, n) => setRow(b, n)).join('')}
+        ${restBox(x)}
         <button class="btn primary wk" id="doneSet">Done set ${b.log.length + 1} of ${b.sets}</button>
         <div class="lg-tools">
           <button id="lessSet" ${b.sets <= Math.max(1, b.log.length + 1) ? 'disabled' : ''}>− set</button>
@@ -114,7 +130,7 @@ export function mountSessionLog(view, params = []) {
         if (kg) openWeightSheet(x, cur, Number(kg.dataset.kg));
       };
       $('doneSet').onclick = async () => {
-        cur.log.push({ items: cur.items.map((it, i) => ({ v: entry.vals[i], kg: entry.kgs[i] })) });
+        cur.log.push({ at: Date.now(), items: cur.items.map((it, i) => ({ v: entry.vals[i], kg: entry.kgs[i] })) });
         entry = null;
         await saveSession(x);
         if (isDone(cur)) {
@@ -176,7 +192,12 @@ export function mountSessionLog(view, params = []) {
   };
   draw();
   const tick = setInterval(() => { const s = document.querySelector('.subhead .sh-title span'); if (s && !document.querySelector('.sheet')) draw(); }, 60000);
-  return { update: draw, destroy() { clearInterval(tick); } };
+  // the rest box counts every second; only the box itself is redrawn
+  const restTick = setInterval(() => {
+    const box = $('restBox'), x = sessionById(id);
+    if (box && x) box.outerHTML = restBox(x) || '<span id="restBox"></span>';
+  }, 1000);
+  return { update: draw, destroy() { clearInterval(tick); clearInterval(restTick); } };
 }
 
 // Change a weight for the rest of this move's sets

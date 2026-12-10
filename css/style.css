@@ -653,6 +653,20 @@ button:disabled{cursor:default}
 .lg-tools button{height:40px;border-radius:12px;border:1px solid var(--line-2);background:none;color:var(--text-2);font-size:13px;font-weight:600;font-family:inherit}
 .lg-tools button:disabled{opacity:.35}
 .lg-cur .hint{margin:0}
+/* Update 12: rest timer */
+.rest-box{padding:12px 14px;border-radius:14px;background:var(--wk-tint);display:flex;flex-direction:column;gap:8px}
+.rb-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.rb-label{font-size:13px;font-weight:600;color:var(--wk-light)}
+.rb-time{font-family:var(--display);font-size:34px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text)}
+.rb-bar{height:6px;border-radius:3px;background:var(--deep);overflow:hidden}
+.rb-bar i{display:block;height:100%;border-radius:3px;background:var(--wk);transition:width 1s linear}
+.rb-goal{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.rest-box.over{background:rgba(245,181,68,.14)}
+.rest-box.over .rb-label,.rest-box.over .rb-goal{color:var(--amber)}
+.rest-box.over .rb-bar i{background:var(--amber)}
+.wk-active i{font-style:normal}
+.wk-active .rest-on{color:var(--wk-light);font-variant-numeric:tabular-nums}
+.wk-active .rest-over{color:var(--amber);font-variant-numeric:tabular-nums}
 .lg-next{display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;border-radius:14px;border:1px dashed var(--line-3)}
 .lg-bottom .btn{height:48px;font-size:15px}
 .eb-item{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}

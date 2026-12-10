@@ -10,7 +10,7 @@
 import {
   state, WTYPES, WTYPE_IDS, moveById, workoutById, saveMove, deleteMove, moveUses, saveWorkout,
   deleteWorkout, duplicateWorkout, newBlock, itemFor, brief, startSession, activeSession,
-  sessionStats, sessionsOn, lastDone, restoreItem
+  sessionStats, sessionsOn, lastDone, restoreItem, restNow, mmss
 } from './state.js';
 import { $, esc, icons, dayKey, hhmm, longDate, openSheet, closeSheet, isSheetOpen, showToast, goBack, uid } from './ui.js';
 import { addDays, mondayOf, keyToDate } from './calshell.js';
@@ -120,7 +120,11 @@ const wireBack = () => { $('backBtn').onclick = () => goBack($('backBtn').datase
 // Main page
 // =========================================================
 let selDay = null;
+// Update 12: the in-progress banner shows the rest time while resting
+const actLine = (act) => { const r = restNow(act); return r ? `resting <b class="${r.over ? 'rest-over' : 'rest-on'}">${mmss(r.secs)}</b>` : `started ${hhmm(act.ts)}`; };
+
 export function mountWorkout(view) {
+  const restTick = setInterval(() => { const el = $('actRest'), act = activeSession(); if (el && act) el.innerHTML = actLine(act); }, 1000);
   const draw = () => {
     const today = dayKey(Date.now());
     const start = addDays(mondayOf(new Date()), -7);
@@ -159,7 +163,7 @@ export function mountWorkout(view) {
         <div><div class="date">${esc(longDate())}</div><h1>Workout</h1></div>
         <div class="head-right"><a class="icon-btn" href="#/calendar" id="calBtn" aria-label="Workout calendar">${icons.cal}</a><button class="icon-btn" id="wkSettings" aria-label="Settings">${icons.sliders}</button></div>
       </header>
-      ${act ? `<a class="wk-active" href="#/workout/do/${act.id}" id="continueBtn">${tdot(act.type)}<span><b>${esc(act.name)}</b> in progress · started ${hhmm(act.ts)}</span><span class="go">Continue ›</span></a>` : ''}
+      ${act ? `<a class="wk-active" href="#/workout/do/${act.id}" id="continueBtn">${tdot(act.type)}<span><b>${esc(act.name)}</b> in progress · <i id="actRest">${actLine(act)}</i></span><span class="go">Continue ›</span></a>` : ''}
       <div class="wk-links">
         <a href="#/workout/list" class="wk-link primary" id="toWorkouts">${icons.dumb}<b>Workouts</b><span>${state.workouts.length}</span><i>›</i></a>
         <a href="#/workout/moves" class="wk-link" id="toMoves">${icons.dumb.replace('M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01')}<b>Moves</b><span>${state.moves.filter((m) => !m.archived).length}</span><i>›</i></a>
@@ -179,7 +183,7 @@ export function mountWorkout(view) {
     if ($('curList')) wireCards($('curList'));
   };
   draw();
-  return { update: draw, destroy() {} };
+  return { update: draw, destroy() { clearInterval(restTick); } };
 }
 
 // =========================================================

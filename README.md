@@ -30,6 +30,15 @@ to a file.
 Raise the version in **both** `js/config.js` and `sw.js` (for example
 `training-v1` → `training-v2`).
 
+## training-v2
+- **Rest timer** while logging a workout. It starts by itself when you tap
+  "Done set" and counts up, with a bar filling toward the move's rest time
+  (between sets, or "after this move" before the next one). At the target it
+  turns amber and keeps counting. It keeps counting when you leave the app
+  (each set saves when it was ticked), and the Workout page banner shows
+  "resting 0:48". It hides after an hour. Logs from before v2 have no
+  tick times, so they show no timer.
+
 ## training-v1 (Tracker Update 11)
 - Workout and Running, moved out of the Tracker into their own app.
 - The first time it opens, it copies your runs, moves, workouts and workout
