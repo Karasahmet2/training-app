@@ -3,7 +3,7 @@
 // Raise VERSION in every update (and in js/config.js):
 // that's what tells phones a new version exists.
 // =========================================================
-const VERSION = 'training-v2';
+const VERSION = 'training-v3';
 const PREFIX = 'training-';         // the Tracker app at the same address has its own caches
 
 const FILES = [
@@ -23,6 +23,8 @@ const FILES = [
   './js/wcal.js',
   './js/running.js',
   './js/runcal.js',
+  './js/cycling.js',
+  './js/ridecal.js',
   './js/settings.js',
   './js/backup.js',
   './js/themes.js',

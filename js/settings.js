@@ -1,7 +1,7 @@
 // =========================================================
 // Settings page (Update 8), plus Trash and Backup sheets.
 // =========================================================
-import { state, setSetting, setRunGoal, restoreItem, reloadAll, WTYPES, WTYPE_IDS } from './state.js';
+import { state, setSetting, setRunGoal, setRideGoal, restoreItem, reloadAll, WTYPES, WTYPE_IDS } from './state.js';
 import { applyTheme, THEMES } from './themes.js';
 import * as db from './db.js';
 import { $, esc, icons, hhmm, openSheet, closeSheet, showToast, goBack } from './ui.js';
@@ -15,7 +15,7 @@ const head = (title) =>
 // Update 8: Settings is its own page (#/settings), reached from the gear on every tab.
 export function openSettings() { location.hash = '#/settings'; }
 
-const START_PAGES = [['workout', 'Workout'], ['running', 'Running']];
+const START_PAGES = [['workout', 'Workout'], ['running', 'Running'], ['cycling', 'Cycling']];
 const box = (id, title, dot, body, sub = '') =>
   `<section class="set-box" id="${id}" aria-labelledby="${id}-h"><div class="set-head"><i class="set-dot ${dot}"></i><h2 id="${id}-h">${title}</h2>${sub ? `<span>${sub}</span>` : ''}</div>${body}</section>`;
 const numRow = (id, label, value, unit, attrs) =>
@@ -43,7 +43,7 @@ export function mountSettings(view) {
         </div>
       </div>
       <div class="set-row"><div><b>Protected from clean-up</b><small>Chrome won't clear it to free space</small></div><span id="persistState">Checking…</span></div>
-      <button class="set-row link" id="openTrash"><div><b>Trash</b><small>Deleted runs, moves, workouts and logs · 30 days</small></div><span>${trashCount} item${trashCount === 1 ? '' : 's'} ›</span></button>
+      <button class="set-row link" id="openTrash"><div><b>Trash</b><small>Deleted runs, rides, moves, workouts and logs · 30 days</small></div><span>${trashCount} item${trashCount === 1 ? '' : 's'} ›</span></button>
       <p class="hint">Saved in Chrome at <b>${esc(location.host)}</b>. Clearing Chrome's data for this site clears every app at this address, so keep backups.</p>`)}
     ${box('setGeneral', 'General', 'grey', `
       <div class="themes" id="themePick">${THEMES.map((t) => `
@@ -56,6 +56,10 @@ export function mountSettings(view) {
       ${numRow('runGoalIn', 'Weekly goal', s.runGoal, 'km', 'min="1" max="200" step="1"')}
       ${numRow('runBonusIn', 'Bonus lap', s.runBonus, 'km', 'min="1" max="100" step="1"')}
       <p class="hint">A new goal counts from this week. Past weeks keep theirs.</p>`)}
+    ${box('setRide', 'Cycling', 'ride', `
+      ${numRow('rideGoalIn', 'Weekly goal', s.rideGoal, 'km', 'min="1" max="1000" step="5"')}
+      ${numRow('rideBonusIn', 'Bonus ring', s.rideBonus, 'km', 'min="1" max="500" step="5"')}
+      <p class="hint">Indoor and outdoor rides both count.</p>`)}
     ${box('setWorkout', 'Workout', 'wk', `
       <div class="set-row"><span>Types</span><span class="type-legend">${WTYPE_IDS.map((t) => `<span><i style="background:${WTYPES[t].color}"></i>${WTYPES[t].name}</span>`).join('')}</span></div>
       <a class="set-row link" href="#/workout/list" id="setWorkouts"><span>Workouts</span><b>${state.workouts.length} ›</b></a>
@@ -105,6 +109,15 @@ export function mountSettings(view) {
       const v = Math.round(Number($('runBonusIn').value) * 10) / 10;
       if (v >= 1 && v <= 100) setRunGoal({ bonus: v }); else { $('runBonusIn').value = s.runBonus; showToast('Pick a bonus lap between 1 and 100 km'); }
     };
+    // cycling
+    $('rideGoalIn').onchange = () => {
+      const v = Math.round(Number($('rideGoalIn').value) * 10) / 10;
+      if (v >= 1 && v <= 1000) setRideGoal({ goal: v }); else { $('rideGoalIn').value = s.rideGoal; showToast('Pick a goal between 1 and 1000 km'); }
+    };
+    $('rideBonusIn').onchange = () => {
+      const v = Math.round(Number($('rideBonusIn').value) * 10) / 10;
+      if (v >= 1 && v <= 500) setRideGoal({ bonus: v }); else { $('rideBonusIn').value = s.rideBonus; showToast('Pick a bonus ring between 1 and 500 km'); }
+    };
   }
 
   // redraw on changes, but never while a number is being typed
@@ -141,8 +154,8 @@ async function openTrash() {
   const when = (t) => `${new Date(t.ts).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} ${hhmm(t.ts)}`;
   const rows = items.map((t) => `
     <li class="entry">
-      <div class="ico ${t.kind === 'run' ? 'run' : 'wk'}">${t.kind === 'run' ? icons.run : icons.dumb}</div>
-      <div class="what"><b>${t.kind === 'move' ? `Move · ${esc(t.name)}` : t.kind === 'workout' ? `Workout · ${esc(t.name)}` : t.kind === 'session' ? `Log · ${esc(t.name)}` : t.kind === 'run' ? `${Number(t.km).toFixed(1)} km run` : ''}</b><span>${when(t)} · ${daysLeft(t)} days left</span></div>
+      <div class="ico ${t.kind === 'run' ? 'run' : t.kind === 'ride' ? 'ride' : 'wk'}">${t.kind === 'run' ? icons.run : t.kind === 'ride' ? icons.bike : icons.dumb}</div>
+      <div class="what"><b>${t.kind === 'move' ? `Move · ${esc(t.name)}` : t.kind === 'workout' ? `Workout · ${esc(t.name)}` : t.kind === 'session' ? `Log · ${esc(t.name)}` : t.kind === 'run' ? `${Number(t.km).toFixed(1)} km run` : t.kind === 'ride' ? `${Number(t.km).toFixed(1)} km ride` : ''}</b><span>${when(t)} · ${daysLeft(t)} days left</span></div>
       <button class="restore" data-restore="${t.id}">Restore</button>
     </li>`).join('');
   openSheet(`
@@ -157,7 +170,7 @@ async function openTrash() {
         const t = await restoreItem(b.dataset.restore);
         b.closest('li').remove();
         if (t && ['move', 'workout', 'session'].includes(t.kind)) { showToast(`Restored ${t.name}`); return; }
-        if (t) showToast(`Restored the ${Number(t.km).toFixed(1)} km run`);
+        if (t) showToast(`Restored the ${Number(t.km).toFixed(1)} km ${t.kind === 'ride' ? 'ride' : 'run'}`);
         if (!$('trashList').children.length) $('trashList').innerHTML = '<li class="empty">Trash is empty.</li>';
       };
       const empty = $('emptyTrash');

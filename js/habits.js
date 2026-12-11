@@ -3,5 +3,6 @@
 // monthOnly: no Day / Week views.
 export const HABITS = [
   { id: 'workout', name: 'Workout', cls: 'wk', monthOnly: true },
-  { id: 'run', name: 'Running', cls: 'run' }
+  { id: 'run', name: 'Running', cls: 'run' },
+  { id: 'ride', name: 'Cycling', cls: 'ride' }       // training-v3
 ];

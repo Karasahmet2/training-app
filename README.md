@@ -30,6 +30,16 @@ to a file.
 Raise the version in **both** `js/config.js` and `sw.js` (for example
 `training-v1` → `training-v2`).
 
+## training-v3
+- **Cycling**, a third tab, built like Running in sky blue. The weekly goal is
+  a bike wheel (60 km to start, plus a 20 km bonus ring, both in Settings).
+  Rides are Indoor or Outdoor, with distance, time, average speed, time per
+  10 km and a note. Each ride has its own page; the calendar switch now has
+  Workout · Running · Cycling. Rides are in backups and the Trash.
+- New `rides` store: the database moves to version 2 on first open. Nothing
+  else changes, and runs, workouts and logs stay as they are.
+- New files: `js/cycling.js`, `js/ridecal.js`.
+
 ## training-v2
 - **Rest timer** while logging a workout. It starts by itself when you tap
   "Done set" and counts up, with a bar filling toward the move's rest time

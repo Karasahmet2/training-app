@@ -6,8 +6,10 @@
 //   #/workout/do/ID, /session/ID   Logging a workout, and a finished one
 //   #/running                      Running: this week's track
 //   #/running/run/ID               One run, with its note (Update 11)
+//   #/cycling, #/cycling/ride/ID   Cycling: this week's wheel, one ride (v3)
 //   #/calendar/month/YYYY-MM-DD    Workout calendar
 //   #/calendar/run/month|week|day/YYYY-MM-DD   Running calendar
+//   #/calendar/ride/month|week|day/YYYY-MM-DD  Cycling calendar
 //   #/settings                     Settings
 // Calendars open from the calendar button at the top of each page.
 // Split from the Tracker app in Update 11.
@@ -17,6 +19,8 @@ import { fromTracker } from './db.js';
 import { $, dayKey, handleBack, isSheetOpen, showToast } from './ui.js';
 import { mountRunning, mountRunPage } from './running.js';
 import { mountRunCalendar } from './runcal.js';
+import { mountCycling, mountRidePage } from './cycling.js';
+import { mountRideCalendar } from './ridecal.js';
 import { applyTheme } from './themes.js';
 import { askPersist, checkPersisted, backupDue, hasAnyData } from './safety.js';
 import { openBackup, mountSettings } from './settings.js';
@@ -29,6 +33,9 @@ const routes = {
   '/running/run': { tab: 'running', mount: (view, p) => mountRunPage(view, ['run', ...p]) },
   '/calendar': { tab: 'workout', mount: mountWorkoutCalendar },   // takes /month/date after it
   '/calendar/run': { tab: 'running', mount: mountRunCalendar },
+  '/cycling': { tab: 'cycling', mount: mountCycling },
+  '/cycling/ride': { tab: 'cycling', mount: (view, p) => mountRidePage(view, ['ride', ...p]) },
+  '/calendar/ride': { tab: 'cycling', mount: mountRideCalendar },
   '/workout': { tab: 'workout', mount: mountWorkout },
   '/workout/list': { tab: 'workout', mount: mountWorkoutList },
   '/workout/edit': { tab: 'workout', mount: mountWorkoutEdit },
@@ -55,6 +62,9 @@ function resolve() {
 function show() {
   const { route, params } = resolve();
   if (page) page.destroy();
+  // v3: the Cycling pages wear the bike's colour (see data-sport in style.css)
+  if (route.tab === 'cycling') document.documentElement.dataset.sport = 'ride';
+  else delete document.documentElement.dataset.sport;
   page = route.mount($('view'), params);
   document.querySelectorAll('#nav [data-tab]').forEach((a) => {
     const on = a.dataset.tab === route.tab;
@@ -97,7 +107,7 @@ async function start() {
   applyTheme(state.settings.theme);
   onChange(() => { if ((document.documentElement.dataset.theme || 'midnight') !== state.settings.theme) applyTheme(state.settings.theme); });
   // Update 8: open on the start page chosen in Settings
-  const START = { workout: '#/workout', running: '#/running' };
+  const START = { workout: '#/workout', running: '#/running', cycling: '#/cycling' };
   if (!location.hash) history.replaceState({ depth: 0 }, '', START[state.settings.startPage] || '#/workout');
   else if (!history.state) history.replaceState({ depth: 0 }, '');
   sessionStorage.setItem('depth', String(history.state.depth));

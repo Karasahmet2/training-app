@@ -30,6 +30,7 @@
   --dark-ink:#B9A6A2; /* icon colour for very dark drinks (cola) on dark themes */
   --like:#F27AB6;
   --wk:#2EC4B6; --wk-light:#8FE8DE; --wk-ink:#04201D; --wk-tint:rgba(46,196,182,.14);   /* Update 10: workout */
+  --ride:#4DB8FF; --ride-light:#9ED6FF; --ride-pale:#D3ECFF; --ride-ink:#021320; --ride-tint:#132B40; --ride-glow:rgba(77,184,255,.55);   /* v3: cycling */
   --navH:76px;       /* height of the bottom tabs */
   --runRest:545px;   /* everything on the Running page except the track */
   --H:clamp(170px, calc(100vh - var(--rest)), 306px);
@@ -42,6 +43,7 @@
 [data-theme="daylight"]{
   --dark-ink:#2A1714;
   --wk:#12968A; --wk-light:#0E7A70; --wk-ink:#FFFFFF; --wk-tint:rgba(18,150,138,.12);
+  --ride:#1B7FCC; --ride-light:#0F5F9E; --ride-pale:#CFE6F8; --ride-ink:#FFFFFF; --ride-tint:#DDEEFB; --ride-glow:rgba(27,127,204,.45);
   --note:#C99A0E; --note-ink:#1F1800;
   --n-plain:#56677F; --n-plain-bg:#FFFFFF; --n-yellow:#C99A0E; --n-yellow-bg:#FFF4CC; --n-green:#23985A; --n-green-bg:#DDF5E6;
   --n-blue:#1E78C2; --n-blue-bg:#DCEEFC; --n-pink:#C93C83; --n-pink-bg:#FCE1EF; --n-purple:#6E4FCF; --n-purple-bg:#EAE3FD; --mark:rgba(201,154,14,.3);
@@ -751,3 +753,22 @@ textarea.grow{overflow:hidden;resize:none;min-height:84px;line-height:1.5}
 @media (prefers-reduced-motion: reduce){
   *{animation-duration:.01ms !important;transition-duration:.01ms !important}
 }
+
+/* =========================================================
+   training-v3: Cycling. The Cycling pages (and their sheets) use the
+   running styles; data-sport="ride" on <html> swaps in the bike colours.
+   ========================================================= */
+html[data-sport="ride"]{--run:var(--ride);--run-light:var(--ride-light);--run-pale:var(--ride-pale);--run-ink:var(--ride-ink);--run-tint:var(--ride-tint);--run-glow:var(--ride-glow)}
+.nav a.active[data-tab="cycling"]{color:var(--ride)}
+.habit-switch a.on.ride{background:var(--ride);color:var(--ride-ink)}
+.zoom.ride a.on{background:var(--ride);color:var(--ride-ink)}
+.set-dot.ride{background:var(--ride)}
+.ico.ride{background:var(--ride-tint);color:var(--ride-light)}
+.track.wheel{aspect-ratio:1/1;width:max(170px,min(100%,250px,calc(100vh - var(--runRest) + 10px),calc(100dvh - var(--runRest) + 10px)))}
+.track.wheel .lane{stroke-width:16}
+.track.wheel .progress{stroke-width:16}
+.track.wheel .progress.bonus,.track.wheel .bonus-lane{stroke-width:9}
+.spokes line{stroke:var(--line-3);stroke-width:2.5;stroke-linecap:round}
+.track.wheel .track-center .row{flex-direction:column;align-items:center;gap:0}
+.track.wheel .track-center .sub{font-size:12px;max-width:52%;line-height:1.3}
+.run-stats.two{grid-template-columns:repeat(2,minmax(0,1fr))}

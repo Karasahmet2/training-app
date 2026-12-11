@@ -37,21 +37,23 @@ export async function loadBackup(file) {
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { throw new Error("That file isn't a Training backup."); }
   if (!data || (data.kind !== BACKUP_KIND && data.kind !== 'tracker-backup')) throw new Error("That file isn't a Training backup.");
-  const keep = ['runGoal', 'runBonus', 'runGoalLog', 'theme', 'startPage', 'lastBackup', 'backupSnooze'];
+  const keep = ['runGoal', 'runBonus', 'runGoalLog', 'rideGoal', 'rideBonus', 'rideGoalLog', 'theme', 'startPage', 'lastBackup', 'backupSnooze'];
   const settings = {};
   Object.entries(data.settings || {}).forEach(([k, v]) => { if (keep.includes(k)) settings[k] = v; });
-  if (!['workout', 'running'].includes(settings.startPage)) delete settings.startPage;
+  if (!['workout', 'running', 'cycling'].includes(settings.startPage)) delete settings.startPage;
   settings.movedFromTracker = true;
   const clean = {
     runs: (data.runs || []).filter((r) => r && typeof r.id === 'string' && Number.isFinite(r.ts) && Number.isFinite(r.km))
       .map((r) => ({ id: r.id, ts: r.ts, km: r.km, sec: Number(r.sec) || 0, where: r.where === 'treadmill' ? 'treadmill' : 'outdoor', incline: Number(r.incline) || 0, note: String(r.note || '') })),
+    rides: (data.rides || []).filter((r) => r && typeof r.id === 'string' && Number.isFinite(r.ts) && Number.isFinite(r.km))
+      .map((r) => ({ id: r.id, ts: r.ts, km: r.km, sec: Number(r.sec) || 0, where: r.where === 'outdoor' ? 'outdoor' : 'indoor', note: String(r.note || '') })),
     moves: (data.moves || []).filter((m) => m && typeof m.id === 'string' && typeof m.name === 'string'),
     workouts: (data.workouts || []).filter((w) => w && typeof w.id === 'string' && Array.isArray(w.blocks)),
     sessions: (data.sessions || []).filter((x) => x && typeof x.id === 'string' && Number.isFinite(x.ts) && Array.isArray(x.blocks)),
-    trash: (data.trash || []).filter((t) => t && typeof t.id === 'string' && Number.isFinite(t.ts) && ['run', 'move', 'workout', 'session'].includes(t.kind)),
+    trash: (data.trash || []).filter((t) => t && typeof t.id === 'string' && Number.isFinite(t.ts) && ['run', 'ride', 'move', 'workout', 'session'].includes(t.kind)),
     settings
   };
   await db.importAll(clean);
   const logs = clean.sessions.length;
-  return `${clean.runs.length} run${clean.runs.length === 1 ? '' : 's'}, ${logs} workout log${logs === 1 ? '' : 's'}`;
+  return `${clean.runs.length} run${clean.runs.length === 1 ? '' : 's'}, ${clean.rides.length} ride${clean.rides.length === 1 ? '' : 's'}, ${logs} workout log${logs === 1 ? '' : 's'}`;
 }

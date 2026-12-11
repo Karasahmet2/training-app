@@ -11,6 +11,9 @@ export const DEFAULTS = {
   runGoal: 15,                   // km per week (Monday–Sunday)
   runBonus: 5,                   // km on the bonus lap
   runGoalLog: null,              // [{ from: 'YYYY-MM-DD' (a Monday), goal, bonus }]
+  rideGoal: 60,                  // km per week on the bike (v3)
+  rideBonus: 20,
+  rideGoalLog: null,
   lastBackup: 0,                 // when a backup file was last saved
   backupSnooze: 0,               // "remind me later" until this time
   movedFromTracker: false        // runs and workouts were copied from the Tracker once
@@ -19,6 +22,7 @@ export const DEFAULTS = {
 export const state = {
   settings: { ...DEFAULTS },
   runs: [],                      // { id, ts, km, sec, where, incline, note }
+  rides: [],                     // { id, ts, km, sec, where, note }
   moves: [],                     // see db.js for the shapes
   workouts: [],
   sessions: []                   // oldest first
@@ -33,12 +37,17 @@ export async function load() {
   await db.purgeTrash();
   state.settings = { ...DEFAULTS, ...(await db.getSettings()) };
   state.runs = (await db.all('runs')).sort((a, b) => a.ts - b.ts);
+  state.rides = (await db.all('rides')).sort((a, b) => a.ts - b.ts);
   state.moves = (await db.all('moves')).sort((a, b) => a.name.localeCompare(b.name));
   state.workouts = (await db.all('workouts')).sort((a, b) => a.ts - b.ts);
   state.sessions = (await db.all('sessions')).sort((a, b) => a.ts - b.ts);
   if (!Array.isArray(state.settings.runGoalLog) || !state.settings.runGoalLog.length) {
     state.settings.runGoalLog = [{ from: '0000-00-00', goal: state.settings.runGoal, bonus: state.settings.runBonus }];
     await db.setSetting('runGoalLog', state.settings.runGoalLog);
+  }
+  if (!Array.isArray(state.settings.rideGoalLog) || !state.settings.rideGoalLog.length) {
+    state.settings.rideGoalLog = [{ from: '0000-00-00', goal: state.settings.rideGoal, bonus: state.settings.rideBonus }];
+    await db.setSetting('rideGoalLog', state.settings.rideGoalLog);
   }
 }
 
@@ -57,6 +66,7 @@ export async function restoreItem(id) {
     if (kind === 'move') { state.moves.push(item); state.moves.sort((a, b) => a.name.localeCompare(b.name)); }
     else if (kind === 'workout') { state.workouts.push(item); state.workouts.sort((a, b) => a.ts - b.ts); }
     else if (kind === 'session') { state.sessions.push(item); state.sessions.sort((a, b) => a.ts - b.ts); }
+    else if (kind === 'ride') { state.rides.push(item); state.rides.sort((a, b) => a.ts - b.ts); }
     else { state.runs.push(item); state.runs.sort((a, b) => a.ts - b.ts); }
   }
   emit();
@@ -73,22 +83,25 @@ export const mondayKey = (ts = Date.now()) => {
   return dayKey(d.getTime());
 };
 
-export function runGoalFor(weekKey = mondayKey()) {
-  const log = state.settings.runGoalLog || [];
-  let g = { goal: state.settings.runGoal, bonus: state.settings.runBonus };
+// p = 'run' or 'ride': each keeps its own goal and goal history
+function goalFor(p, weekKey) {
+  const log = state.settings[p + 'GoalLog'] || [];
+  let g = { goal: state.settings[p + 'Goal'], bonus: state.settings[p + 'Bonus'] };
   for (const e of log) { if (e.from <= weekKey) g = { goal: e.goal, bonus: e.bonus }; else break; }
   if (log.length && weekKey < log[0].from) g = { goal: log[0].goal, bonus: log[0].bonus };
   return g;
 }
-
-export async function setRunGoal({ goal = state.settings.runGoal, bonus = state.settings.runBonus }) {
+async function setGoal(p, { goal = state.settings[p + 'Goal'], bonus = state.settings[p + 'Bonus'] }) {
   const week = mondayKey();
-  const log = (state.settings.runGoalLog || []).filter((e) => e.from < week);
+  const log = (state.settings[p + 'GoalLog'] || []).filter((e) => e.from < week);
   log.push({ from: week, goal, bonus });
-  Object.assign(state.settings, { runGoal: goal, runBonus: bonus, runGoalLog: log });
+  const ch = { [p + 'Goal']: goal, [p + 'Bonus']: bonus, [p + 'GoalLog']: log };
+  Object.assign(state.settings, ch);
   emit();
-  await db.setSettings({ runGoal: goal, runBonus: bonus, runGoalLog: log });
+  await db.setSettings(ch);
 }
+export const runGoalFor = (weekKey = mondayKey()) => goalFor('run', weekKey);
+export const setRunGoal = (g) => setGoal('run', g);
 
 export function runsInWeek(weekKey = mondayKey()) {
   return state.runs.filter((r) => mondayKey(r.ts) === weekKey);
@@ -139,6 +152,45 @@ export async function undoAddRun(id) {
 export const paceSec = (r) => (r.km > 0 ? r.sec / r.km : 0);              // seconds per km
 export const speedKmh = (r) => (r.sec > 0 ? r.km / (r.sec / 3600) : 0);
 export const climbedM = (r) => (r.where === 'treadmill' ? Math.round(r.km * 1000 * (r.incline || 0) / 100) : 0);
+
+// =========================================================
+// Cycling (training-v3): like running, with indoor / outdoor and
+// its own weekly goal.
+// =========================================================
+export const rideGoalFor = (weekKey = mondayKey()) => goalFor('ride', weekKey);
+export const setRideGoal = (g) => setGoal('ride', g);
+export const ridesInWeek = (weekKey = mondayKey()) => state.rides.filter((r) => mondayKey(r.ts) === weekKey);
+export const ridesOn = (key) => state.rides.filter((r) => dayKey(r.ts) === key);
+export const rideById = (id) => state.rides.find((r) => r.id === id) || null;
+const cleanRide = (r) => ({
+  id: r.id, ts: r.ts, km: Math.round(r.km * 100) / 100, sec: Math.round(r.sec),
+  where: r.where === 'outdoor' ? 'outdoor' : 'indoor',
+  note: String(r.note || '').slice(0, 2000)
+});
+export async function addRide(r) {
+  const ride = cleanRide({ ...r, id: uid() });
+  state.rides.push(ride);
+  state.rides.sort((a, b) => a.ts - b.ts);
+  await db.put('rides', ride);
+  emit();
+  return ride;
+}
+export async function updateRide(id, changes) {
+  const i = state.rides.findIndex((x) => x.id === id);
+  if (i < 0) return null;
+  const before = { ...state.rides[i] };
+  state.rides[i] = cleanRide({ ...state.rides[i], ...changes });
+  state.rides.sort((a, b) => a.ts - b.ts);
+  await db.put('rides', state.rides.find((x) => x.id === id));
+  emit();
+  return before;
+}
+export async function deleteRide(id) {
+  const r = await db.trashItem('ride', id);
+  state.rides = state.rides.filter((x) => x.id !== id);
+  emit();
+  return r;
+}
 
 // =========================================================
 // Update 10: workouts — moves, workouts and logged sessions

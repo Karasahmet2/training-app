@@ -4,6 +4,8 @@
 //
 // Stores
 //   runs     { id, ts, km, sec, where, incline, note }   one row per run
+//   rides    { id, ts, km, sec, where, note }            one row per bike ride (v3)
+//              where: 'indoor' | 'outdoor'
 //              where: 'outdoor' | 'treadmill'; incline in % (treadmill only)
 //   moves    { id, ts, name, types[], mode, side, reps, secs, tempo, kg, note, liked, archived }
 //   workouts { id, ts, updated, name, type, current, previous, blocks[] }
@@ -11,7 +13,7 @@
 //   sessions { id, ts, end, workoutId, name, type, blocks[], note, changes[], decided }
 //              a copy of the workout as it was done, with every set's log
 //   trash    { ...item, kind, deletedAt }  deleted items, kept 30 days
-//              kind: 'run' | 'move' | 'workout' | 'session'
+//              kind: 'run' | 'ride' | 'move' | 'workout' | 'session'
 //   settings { key, value }
 //
 // The first time it opens, the app copies runs and workouts from the
@@ -22,10 +24,10 @@
 // =========================================================
 
 const DB_NAME = 'training';
-const DB_VERSION = 1;
+const DB_VERSION = 2;                 // 2: rides (training-v3)
 export const TRASH_DAYS = 30;
-const DATA = ['runs', 'moves', 'workouts', 'sessions'];       // what this app saves and backs up
-const STORE_OF = { run: 'runs', move: 'moves', workout: 'workouts', session: 'sessions' };
+const DATA = ['runs', 'rides', 'moves', 'workouts', 'sessions'];       // what this app saves and backs up
+const STORE_OF = { run: 'runs', ride: 'rides', move: 'moves', workout: 'workouts', session: 'sessions' };
 
 let dbPromise = null;
 
@@ -33,11 +35,16 @@ function migrate(db, oldVersion) {
   // Each case runs once, in order, for phones coming from an older version.
   switch (oldVersion) {
     case 0: {
-      for (const n of DATA) db.createObjectStore(n, { keyPath: 'id' }).createIndex('ts', 'ts');
+      for (const n of ['runs', 'moves', 'workouts', 'sessions']) db.createObjectStore(n, { keyPath: 'id' }).createIndex('ts', 'ts');
       db.createObjectStore('trash', { keyPath: 'id' });
       db.createObjectStore('settings', { keyPath: 'key' });
     }
-    // case 1: future migrations go here
+    // falls through
+    case 1: {
+      // training-v3: bike rides. Nothing else changes.
+      db.createObjectStore('rides', { keyPath: 'id' }).createIndex('ts', 'ts');
+    }
+    // case 2: future migrations go here
   }
 }
 
